@@ -286,15 +286,16 @@ def run():
     who = defaultdict(list)
     for r in rows:
         for w in re.split(r"[、,]", r["who"]):
-            w = w.strip()
+            w = re.sub(r"君?外[一二三四五六七八九十\d]+名$|君$", "", re.sub(r"\s", "", w))   # 「田村智子君外三名」→ 提出者本人
             if w:
-                who[(w, r["house"])].append(r)
+                who[w].append(r)
     who_rows = []
-    for (w, h), rs in who.items():
+    for w, rs in who.items():
         if len(rs) < 15:
             continue
-        g = groups.get(re.sub(r"\s", "", w), "") if h == "参" else ""
-        who_rows.append(dict(stat(rs), who=w, house=h + "議院", group=g, last=max(r["date"] for r in rs)[:4]))
+        hs = sorted({r["house"] for r in rs})
+        g = groups.get(w, "")
+        who_rows.append(dict(stat(rs), who=w, house="・".join(h + "議院" for h in hs), group=g, last=max(r["date"] for r in rs)[:4]))
     oc.check(len(who_rows) > 50, "質問者の集計が少なすぎます(%d)" % len(who_rows))
 
     th_rows = []
@@ -364,13 +365,14 @@ def run():
               "share_label": "phrase", "share_value": "total",
               "columns": [{"key": "phrase", "label": "言い回し", "label_en": "Phrase"}, cnum("total", "使われた回数", "Times used", None, True),
                           cnum("docs", "含む答弁書の割合", "Share of answers")]})
-    top = max(chrono, key=lambda x: x["rate"])
-    low = min(chrono, key=lambda x: x["rate"])
+    R.insert(0, R.pop(1))      # 最初のタブは年ごとの推移（どの政権かより、長期の傾向が主役）
+    y0, y1 = year_rows[0], year_rows[-1]
     meta = {"data_period": period,
-            "headline": "「お答えすることは困難」率が最も高いのは%s（%.1f%%）。最も低い%s（%.1f%%）の%.1f倍。" % (
-                top["cabinet"], top["rate"] * 100, low["cabinet"], low["rate"] * 100, top["rate"] / low["rate"] if low["rate"] else 0),
-            "headline_en": "Highest 'we cannot answer' rate: %s (%.1f%%), %.1fx the lowest." % (
-                top["cabinet"], top["rate"] * 100, top["rate"] / low["rate"] if low["rate"] else 0),
+            "headline": "答弁書で「お答えすることは困難」などと答えない割合は、%s年の%.0f%%から%s年は%.0f%%に。%s" % (
+                y0["year"], y0["rate"] * 100, y1["year"], y1["rate"] * 100,
+                "政権が代わっても上がる傾向が続いています。" if y1["rate"] > y0["rate"] * 1.5 else ""),
+            "headline_en": "The share of cabinet answers that decline to answer rose from %.0f%% in %s to %.0f%% in %s, across changes of government." % (
+                y0["rate"] * 100, y0["year"], y1["rate"] * 100, y1["year"]),
             "stats": [{"label": "調べた答弁書", "label_en": "Answers analysed", "value": len(rows), "unit": "通"},
                       {"label": "全体の「答えない」率", "label_en": "Overall rate", "value": rate_all, "fmt": "pct"},
                       {"label": "「お答えすることは困難」等の使用回数", "label_en": "Refusal phrases used",
