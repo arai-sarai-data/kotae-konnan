@@ -1,0 +1,45 @@
+{
+ "repo": "arai-sarai-data/kotae-konnan",
+ "title": "「お答えすることは困難」率",
+ "title_en": "The \"We Cannot Answer\" Rate",
+ "short": "「お答えすることは困難」率",
+ "short_en": "The \"We Cannot Answer\" Rate",
+ "tagline": "国会議員の質問主意書に、内閣は文書で答える義務があります。その答弁書のうち「お答えすることは困難」「差し控える」と答えた割合を、内閣ごとに数えました。",
+ "tagline_en": "Japan's cabinet must answer lawmakers' written questions in writing. We counted how often each cabinet replied that it 'cannot answer' or 'refrains from answering'.",
+ "color": "#5f3dc4",
+ "hashtags": [
+  "質問主意書",
+  "答弁書"
+ ],
+ "langs": [
+  "ja",
+  "en",
+  "zh",
+  "ko",
+  "es"
+ ],
+ "search": {
+  "placeholder": "質問者・件名・内閣で検索",
+  "placeholder_en": "Search"
+ },
+ "about": {
+  "what": "衆議院・参議院の質問主意書に対する内閣の答弁書の全文を集め、「お答えすることは困難」「答弁を差し控える」など、答えないことを示す決まった言い回しを数えています。",
+  "method": "「答えない」率＝答弁書のうち、答えない言い回し（お答えすることは困難／差し控える／お答えする立場にない など）を1回以上含むものの割合。内閣は答弁書に署名した内閣総理大臣で分けています。",
+  "notes": [
+   "一部だけ答えない答弁書も「含む」に数えます。どの程度答えなかったかは「1通あたりの回数」で見られます。",
+   "外交・安全保障や個別の捜査など、答えられない正当な理由がある場合もあります。",
+   "質問の数や内容は時期や質問者によって大きく違うため、内閣どうしの比較はその点に注意してください。",
+   "答弁書の文章を機械的に数えたもので、意味までは判断していません。"
+  ]
+ },
+ "contact": "arai-sarai-data@proton.me",
+ "title_zh": "“难以回答”率",
+ "tagline_zh": "日本内阁必须以书面形式回答议员的书面质询。我们统计了各届内阁回答“难以回答”“不予回答”的比例。",
+ "short_zh": "“难以回答”率",
+ "title_ko": "‘답변하기 어렵다’ 비율",
+ "tagline_ko": "일본 내각은 의원의 서면 질문에 문서로 답할 의무가 있습니다. 내각별로 ‘답변하기 어렵다’ ‘답변을 삼가겠다’고 답한 비율을 셌습니다.",
+ "short_ko": "‘답변하기 어렵다’ 비율",
+ "title_es": "La tasa de «no podemos responder»",
+ "tagline_es": "El gabinete japonés debe responder por escrito a las preguntas escritas de los legisladores. Contamos con qué frecuencia cada gabinete respondió que «no puede responder».",
+ "short_es": "La tasa de «no podemos responder»"
+}
