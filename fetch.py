@@ -13,7 +13,7 @@ from collections import Counter, defaultdict
 from lib import oc
 
 oc.WAIT = float(os.environ.get("OC_WAIT", "1.0"))
-FROM_KAIJI = int(os.environ.get("FROM_KAIJI", "147"))     # 第147回国会（2000年）以降
+FROM_KAIJI = int(os.environ.get("FROM_KAIJI", "148"))     # 第148回国会（2000年7月）以降：衆議院のHTML一覧がある範囲
 SHU = "https://www.shugiin.go.jp/internet/itdb_shitsumon.nsf/html/shitsumon/"
 SAN_CSV = "https://raw.githubusercontent.com/smartnews-smri/house-of-councillors/main/data/syuisyo.csv"
 SAN_GIIN = "https://raw.githubusercontent.com/smartnews-smri/house-of-councillors/main/data/giin.csv"
@@ -66,31 +66,45 @@ def text_of(html):
     return t
 
 
+KANJI = {"〇": 0, "零": 0, "一": 1, "二": 2, "三": 3, "四": 4, "五": 5, "六": 6, "七": 7, "八": 8, "九": 9}
+
+
+def kanum(t):
+    """'二十一' '三十' '十' '8' → 数。"""
+    if t == "元":
+        return 1
+    if t.isdigit():
+        return int(t)
+    if "十" in t:
+        a, _, b = t.partition("十")
+        return (KANJI.get(a, 1) if a else 1) * 10 + (KANJI.get(b, 0) if b else 0)
+    n = 0
+    for ch in t:
+        n = n * 10 + KANJI.get(ch, 0)
+    return n
+
+
 def wareki(s):
-    m = re.search(r"(明治|大正|昭和|平成|令和)(元|\d+)年(\d+)月(\d+)日", s)
+    m = re.search(r"(明治|大正|昭和|平成|令和)([元\d〇一二三四五六七八九十]+)年([\d〇一二三四五六七八九十]+)月([\d〇一二三四五六七八九十]+)日", s)
     if not m:
         return ""
-    y = ERA[m.group(1)] + (1 if m.group(2) == "元" else int(m.group(2)))
-    return "%04d-%02d-%02d" % (y, int(m.group(3)), int(m.group(4)))
+    y = ERA[m.group(1)] + kanum(m.group(2))
+    return "%04d-%02d-%02d" % (y, kanum(m.group(3)), kanum(m.group(4)))
 
 
 def parse_answer(html):
     """答弁書の本文から 署名した総理・答弁日・本文 を取り出す。"""
-    t = text_of(html)
-    n = norm(t)
-    i = n.find("答弁書")
+    t = unicodedata.normalize("NFKC", text_of(html))
+    n = re.sub(r"\s+", "", t)
+    i = n.find("答弁本文")
+    if i < 0:
+        i = n.find("答弁書")
     body = n[i:] if i >= 0 else n
     pm = ""
-    m = re.search(r"内閣総理大臣([^\d一-龥]{0,2})?([一-龥々ヶヵァ-ヴー]{1,6})", body)
-    # 空白を消しているので氏名の区切りがない。元のテキストから空白区切りで取り直す
-    m2 = re.search(r"内閣総理大臣[\s　]*([^\s　]{1,5})[\s　]+([^\s　]{1,5})", unicodedata.normalize("NFKC", t))
-    if m2 and "臨時代理" not in m2.group(0):
-        pm = m2.group(1) + " " + m2.group(2)
-    elif m2:
-        pm = ""          # 臨時代理の署名：あとで直前の答弁書の総理で埋める
-    elif m and "臨時代理" not in body[:300]:
-        pm = m.group(2)
-    date = wareki(body[:400]) or wareki(body)
+    m = re.search(r"内閣総理大臣(臨時代理)?(.{2,14}?)(衆議院議長|参議院議長)", body[:600])
+    if m and not m.group(1):
+        pm = re.sub(r"国務大臣.*$", "", m.group(2))
+    date = wareki(body[:600]) or wareki(body)
     return pm, date, body
 
 
@@ -159,7 +173,7 @@ def sangiin_groups():
         return {}
 
 
-STORE = oc.OUT / "answers.json.gz"     # 読み取り済みの答弁書（次回はこれを使い、新しいものだけ取りに行く）
+STORE = oc.OUT / "answers-v2.json.gz"     # 読み取り済みの答弁書（次回はこれを使い、新しいものだけ取りに行く）
 
 
 def load_store():
@@ -256,9 +270,7 @@ def run():
             continue
         seen[c["pm"]] += 1
         end = c["rows"][-1]["date"]
-        fam = c["pm"].split(" ")[0]
-        same = {x["pm"] for x in merged if x["pm"].split(" ")[0] == fam}
-        label = "%s内閣" % (c["pm"].replace(" ", "") if len(same) > 1 else fam)   # 菅直人・菅義偉のような同じ姓は氏名で
+        label = "%s内閣" % c["pm"]
         if seen[c["pm"]] > 1 or sum(1 for x in merged if x["pm"] == c["pm"] and len(x["rows"]) >= 20) > 1:
             label += "（%s〜）" % c["start"][:4]
         cab_rows.append(dict(stat(c["rows"]), cabinet=label, pm=c["pm"], period="%s〜%s" % (c["start"][:7], end[:7])))
@@ -301,7 +313,7 @@ def run():
                     "date": r["date"], "evade": r["evade"]} for r in recent[:500]]
     many = sorted(rows, key=lambda r: -r["evade"])[:300]
     many_rows = [{"title": r["title"], "title_url": r["ans_url"], "who": r["who"], "house": r["house"] + "議院",
-                  "date": r["date"], "evade": r["evade"], "cabinet": "%s内閣" % r["pm"].replace(" ", "")} for r in many]
+                  "date": r["date"], "evade": r["evade"], "cabinet": "%s内閣" % r["pm"]} for r in many]
 
     period = "%s〜%s" % (rows[0]["date"], rows[-1]["date"])
     meth = ("衆議院・参議院の質問主意書（第%d回国会以降、%s、%d通）への答弁書の全文を集め、"
